@@ -1,0 +1,50 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Anuphan", ui-sans-serif, system-ui, sans-serif;
+  --color-ground: #f3efe7;
+  --color-ink: #1e1b16;
+  --color-muted: #5e574c;
+  --color-line: #e3dccf;
+  --color-field: #cfc6b6;
+  --color-brand: #1f4fbf;
+  --color-brand-dark: #163c93;
+  --color-brand-soft: #e4ebfa;
+  --color-amber: #7a4a0c;
+  --color-amber-soft: #fbebd3;
+  --color-tint: #e6dccb;
+}
+
+html {
+  background: var(--color-ground);
+  color: var(--color-ink);
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+/* หน้าพิมพ์ QR */
+@media print {
+  @page {
+    size: A4;
+    margin: 10mm;
+  }
+  html,
+  body {
+    background: #fff !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-sheet {
+    box-shadow: none !important;
+    border: 0 !important;
+    padding: 0 !important;
+  }
+  .qr-label {
+    break-inside: avoid;
+  }
+}
