@@ -13,16 +13,33 @@ export async function createBlankBoxes(formData: FormData) {
   const count = Math.min(96, Math.max(1, Number(formData.get("count")) || 24));
   const size = ["s", "m", "l"].includes(String(formData.get("size"))) ? String(formData.get("size")) : "m";
 
-  const { data: last } = await db().from("boxes").select("label,batch").order("label", { ascending: false }).limit(1);
-  const startLabel = (last?.[0]?.label ?? 0) + 1;
-  const batch = (last?.[0]?.batch ?? 0) + 1;
+  const [{ data: lastLabel }, { data: lastBatch }] = await Promise.all([
+    db().from("boxes").select("label").order("label", { ascending: false }).limit(1),
+    db().from("boxes").select("batch").order("batch", { ascending: false }).limit(1),
+  ]);
+  const startLabel = (lastLabel?.[0]?.label ?? 0) + 1;
+  const batch = (lastBatch?.[0]?.batch ?? 0) + 1;
 
   const rows = Array.from({ length: count }, (_, i) => ({ id: newId(), label: startLabel + i, batch }));
   const { error } = await db().from("boxes").insert(rows);
   if (error) throw new Error("สร้าง QR ไม่สำเร็จ: " + error.message);
 
   revalidatePath("/");
+  revalidatePath("/print");
   redirect(`/print/${batch}?size=${size}`);
+}
+
+/** ลบ QR ที่ยังไม่ได้ใส่ของในชุดนี้ ดวงที่ใส่ของแล้วไม่ถูกลบ */
+export async function deleteBlankInBatch(formData: FormData) {
+  const batch = Number(formData.get("batch"));
+  if (!Number.isInteger(batch)) throw new Error("ไม่พบชุด QR นี้");
+
+  const { error } = await db().from("boxes").delete().eq("batch", batch).is("name", null);
+  if (error) throw new Error("ลบ QR ว่างไม่สำเร็จ: " + error.message);
+
+  revalidatePath("/");
+  revalidatePath("/print");
+  redirect("/print");
 }
 
 /** ออกลิงก์อัปโหลดรูปชั่วคราว ให้เบราว์เซอร์อัปโหลดตรงไปที่ Supabase Storage */

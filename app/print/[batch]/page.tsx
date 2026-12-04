@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import QRCode from "qrcode";
 import { db } from "@/lib/supabase-server";
@@ -9,6 +10,7 @@ import PrintButton from "@/components/PrintButton";
 export const dynamic = "force-dynamic";
 
 const SIZES = { s: { qr: 30, cols: 5 }, m: { qr: 38, cols: 4 }, l: { qr: 55, cols: 3 } } as const; // qr เป็น mm
+const SIZE_LABELS: Record<keyof typeof SIZES, string> = { s: "เล็ก 3 ซม.", m: "กลาง 4 ซม.", l: "ใหญ่ 5.5 ซม." };
 
 async function siteUrl() {
   const fromEnv = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "");
@@ -28,14 +30,19 @@ export default async function PrintSheet({
 }) {
   const { batch } = await params;
   const { size: sizeParam } = await searchParams;
-  const size = SIZES[(sizeParam as keyof typeof SIZES) ?? "m"] ?? SIZES.m;
+  const sizeId: keyof typeof SIZES = sizeParam === "s" || sizeParam === "l" ? sizeParam : "m";
+  const size = SIZES[sizeId];
+
+  const batchNo = Number(batch);
+  if (!Number.isInteger(batchNo)) notFound();
 
   const { data: boxes, error } = await db()
     .from("boxes")
-    .select("id,label")
-    .eq("batch", Number(batch))
+    .select("id,label,name")
+    .eq("batch", batchNo)
     .order("label");
   if (error) throw new Error(error.message);
+  if (!boxes?.length) notFound();
 
   const base = await siteUrl();
   const labels = await Promise.all(
@@ -46,19 +53,44 @@ export default async function PrintSheet({
   );
   const first = labels[0]?.label;
   const last = labels.at(-1)?.label;
+  const used = labels.filter((b) => b.name !== null).length;
 
   return (
     <div className="mx-auto flex max-w-[210mm] flex-col gap-4 p-4 print:p-0">
       <div className="no-print flex flex-col gap-3">
-        <Link href="/" className="flex min-h-11 items-center gap-1 text-sm font-semibold text-brand">
-          <Icon name="back" size={18} /> กลับหน้าแรก
-        </Link>
+        <div className="flex flex-wrap items-center gap-3">
+          <Link href="/print" className="flex min-h-11 items-center gap-1 text-sm font-semibold text-brand">
+            <Icon name="back" size={18} /> ชุด QR ทั้งหมด
+          </Link>
+          <Link href="/" className="flex min-h-11 items-center text-sm font-semibold text-muted">
+            หน้าแรก
+          </Link>
+        </div>
         <h1 className="text-2xl font-bold">
-          QR ชุดที่ {batch} · {first && labelText(first)} – {last && labelText(last)}
+          QR ชุดที่ {batchNo} · {first && labelText(first)} – {last && labelText(last)}
         </h1>
         <p className="text-sm leading-relaxed text-muted">
           กดพิมพ์ แล้วเลือกเครื่องพิมพ์ หรือเลือก &quot;บันทึกเป็น PDF&quot; เพื่อเอาไฟล์ไปพิมพ์ที่ร้าน ตั้งขนาดกระดาษ A4 และสเกล 100%
+          ชุดนี้เก็บไว้ให้แล้ว กลับมาพิมพ์ซ้ำจากหน้า &quot;พิมพ์ QR&quot; ได้ทุกเมื่อ
         </p>
+        <p className="text-sm text-muted">
+          {labels.length} ดวง · ใส่ของแล้ว {used} · ยังว่าง {labels.length - used}
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[13px] text-muted">ขนาดสติกเกอร์</span>
+          {(Object.keys(SIZES) as (keyof typeof SIZES)[]).map((id) => (
+            <Link
+              key={id}
+              href={`/print/${batchNo}?size=${id}`}
+              aria-current={id === sizeId ? "true" : undefined}
+              className={`flex min-h-11 items-center rounded-xl border px-3 text-sm font-semibold ${
+                id === sizeId ? "border-brand bg-brand text-white" : "border-line bg-white text-ink"
+              }`}
+            >
+              {SIZE_LABELS[id]}
+            </Link>
+          ))}
+        </div>
         <p className="rounded-xl bg-amber-soft px-3 py-2.5 text-[13px] text-amber">
           QR ชุดนี้ลิงก์ไปที่ <strong>{base}</strong> ถ้ายังไม่ใช่เว็บจริง ให้ตั้งค่า NEXT_PUBLIC_SITE_URL ก่อนพิมพ์
         </p>

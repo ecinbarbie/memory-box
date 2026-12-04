@@ -1,7 +1,13 @@
-import { createBlankBoxes } from "@/app/actions";
+import Link from "next/link";
+import { createBlankBoxes, deleteBlankInBatch } from "@/app/actions";
+import { listBatches } from "@/lib/batches";
+import { labelText, thaiDateTime } from "@/lib/types";
 import { Body, Screen, TopBar, btnPrimary } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import SubmitButton from "@/components/SubmitButton";
+import ConfirmSubmit from "@/components/ConfirmSubmit";
+
+export const dynamic = "force-dynamic";
 
 const COUNTS = [12, 24, 48];
 const SIZES = [
@@ -10,7 +16,9 @@ const SIZES = [
   { id: "l", label: "ใหญ่ 5.5 ซม." },
 ];
 
-export default function PrintPage() {
+export default async function PrintPage() {
+  const batches = await listBatches();
+
   return (
     <Screen>
       <TopBar back="/" title="พิมพ์ QR เปล่า" />
@@ -40,6 +48,55 @@ export default function PrintPage() {
             <Icon name="print" size={20} /> สร้าง QR และไปหน้าพิมพ์
           </SubmitButton>
         </form>
+
+        <section className="mt-2 flex flex-col gap-2.5">
+          <h2 className="text-base font-semibold">ชุด QR ที่สร้างไว้</h2>
+          {batches.length === 0 ? (
+            <p className="text-sm leading-relaxed text-muted">
+              ยังไม่เคยสร้าง QR เมื่อสร้างแล้วชุดนั้นจะมาอยู่ตรงนี้ กลับมากดพิมพ์ซ้ำได้ทุกเมื่อ
+            </p>
+          ) : (
+            <>
+              <p className="text-sm leading-relaxed text-muted">
+                ทุกชุดที่สร้างถูกเก็บไว้ กดเปิดเพื่อพิมพ์ซ้ำได้ ถ้าชุดไหนสร้างเกินหรือยังไม่ได้พิมพ์ ลบ QR ที่ยังว่างออกได้ แล้วตัวเลข
+                “QR ทั้งหมด” หน้าแรกจะลดลงตาม
+              </p>
+              {batches.map((b) => (
+                <article key={b.batch} className="flex flex-col gap-2.5 rounded-2xl border border-line bg-white p-3.5">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <h3 className="text-[15px] font-semibold">
+                      ชุดที่ {b.batch} · {labelText(b.first)} – {labelText(b.last)}
+                    </h3>
+                    <span className="shrink-0 text-xs text-muted">{thaiDateTime(b.created_at)}</span>
+                  </div>
+                  <p className="text-[13px] text-muted">
+                    {b.total} ดวง · ใส่ของแล้ว {b.used} · ยังว่าง {b.blank}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Link
+                      href={`/print/${b.batch}`}
+                      className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-line px-3 text-sm font-semibold text-brand"
+                    >
+                      <Icon name="print" size={18} /> เปิดหน้าพิมพ์
+                    </Link>
+                    {b.blank > 0 && (
+                      <form action={deleteBlankInBatch}>
+                        <input type="hidden" name="batch" value={b.batch} />
+                        <ConfirmSubmit
+                          message={`ลบ QR ที่ยังว่าง ${b.blank} ดวงของชุดที่ ${b.batch} ใช่ไหม ถ้าพิมพ์สติกเกอร์ชุดนี้ไปแล้ว สติกเกอร์ที่ยังว่างจะสแกนไม่ได้`}
+                          pendingText="กำลังลบ…"
+                          className="flex min-h-11 items-center justify-center rounded-xl border border-line px-3 text-sm font-semibold text-amber disabled:opacity-60"
+                        >
+                          ลบ QR ว่าง {b.blank} ดวง
+                        </ConfirmSubmit>
+                      </form>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </>
+          )}
+        </section>
       </Body>
     </Screen>
   );

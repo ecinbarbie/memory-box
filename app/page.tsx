@@ -52,12 +52,12 @@ export default async function Home() {
         </form>
 
         <div className="grid grid-cols-3 gap-2">
-          <Stat value={t} label="QR ทั้งหมด" />
+          <Stat value={t} label="QR ที่สร้างไว้" />
           <Stat value={f} label="มีของแล้ว" />
-          <div className="flex flex-col rounded-2xl bg-amber-soft px-3 py-2.5">
+          <Link href="/print" className="flex flex-col rounded-2xl bg-amber-soft px-3 py-2.5">
             <span className="text-[22px] font-bold text-amber">{t - f}</span>
-            <span className="text-xs text-amber">ยังว่าง</span>
-          </div>
+            <span className="text-xs text-amber">ยังว่าง · จัดการ</span>
+          </Link>
         </div>
 
         {t === 0 ? (
